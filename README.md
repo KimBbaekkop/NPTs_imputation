@@ -150,12 +150,6 @@ files hold identical values; only the number format differs (for example `300.0`
 | `summarize_cohen_d_extra.py` | summaries of the supplementary Cohen's d analyses |
 | `datasets/` | feature lists and the expected data layout |
 
-## Not yet included
-
-- Cohort-construction scripts that build each `data.csv` from the ADNI, NACC and OASIS-3
-  releases, together with the source-release identifiers.
-- The ReMasker training script and configuration. The settings are given in the Methods.
-
 ## License
 
 The code is released under the MIT License ([`LICENSE`](LICENSE)). Parts of `dataset.py`,
