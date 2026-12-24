@@ -501,7 +501,7 @@ def save_tables(out_dir: Path, name: str, per_mask: pd.DataFrame,
 def add_common_args(p: argparse.ArgumentParser, out_name: str) -> None:
     p.add_argument("--root", default="experiments/imputed",
                    help="Directory that contains seed<S>/<dataset>/<method>/...")
-    p.add_argument("--datasets-root", default=str(Path(__file__).resolve().parent / "datasets"))
+    p.add_argument("--datasets-root", default=str(Path(__file__).resolve().parent.parent / "datasets"))
     p.add_argument("--datasets", nargs="+", default=DATASETS, choices=DATASETS)
     p.add_argument("--methods", nargs="+", default=DEFAULT_METHODS)
     p.add_argument("--seeds", nargs="+", type=int, default=SEEDS)

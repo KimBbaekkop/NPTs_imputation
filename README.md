@@ -64,29 +64,29 @@ Run every command from the repository root. Outputs are written under `datasets/
 
 ```bash
 # 1. Participant-disjoint partitions and test masks
-python split_data.py              # train/val/test = 8:1:1, grouped by participant, stratified by diagnosis
-python drop_duplicate_visits.py   # NACC-MoCA: removes one duplicated visit from train.csv
-python generate_mask.py           # 10 masks per dataset x mechanism x rate
+python data_prep/split_data.py                # train/val/test = 8:1:1, grouped by participant, stratified by diagnosis
+python data_prep/drop_duplicate_visits.py     # NACC-MoCA: removes one duplicated visit from train.csv
+python data_prep/generate_mask.py             # 10 masks per dataset x mechanism x rate
 
 # 2. Imputation
-bash train_ddpm.sh                # 108 DDPM models: 4 datasets x 9 settings x seeds 42, 43, 44
-bash test_ddpm.sh                 # DDIM sampling (100 steps), 5 draws per masked entry
-python run_baselines.py           # mean, median, kNN, MissForest and MICE (5 draws)
+bash ddpm/train_ddpm.sh                       # 108 DDPM models: 4 datasets x 9 settings x seeds 42, 43, 44
+bash ddpm/test_ddpm.sh                        # DDIM sampling (100 steps), 5 draws per masked entry
+python baselines/run_baselines.py             # mean, median, kNN, MissForest and MICE (5 draws)
 
 # 3. Evaluation
-bash run_all_eval.sh              # pointwise, distribution, cutoff, Cohen's d, histograms, C2ST
-python eval_youden.py             # training-set Youden cutoffs
-python eval_cohen_d_extra.py      # imputed-visit share, Rubin intervals, masked-visit-only d
-python eval_cohen_d_cluster.py    # participant-level bootstrap variance for Cohen's d intervals
-bash run_c2st_perm.sh             # participant-level C2ST permutation test (B = 199)
-python eval_paired_diff.py        # crossed seed x mask bootstrap of paired method differences
-python summarize_cohen_d_extra.py # summaries of the supplementary Cohen's d analyses
+bash evaluation/run_all_eval.sh               # pointwise, distribution, cutoff, Cohen's d, histograms, C2ST
+python evaluation/eval_youden.py              # training-set Youden cutoffs
+python evaluation/eval_cohen_d_extra.py       # imputed-visit share, Rubin intervals, masked-visit-only d
+python evaluation/eval_cohen_d_cluster.py     # participant-level bootstrap variance for Cohen's d intervals
+bash evaluation/run_c2st_perm.sh              # participant-level C2ST permutation test (B = 199)
+python evaluation/eval_paired_diff.py         # crossed seed x mask bootstrap of paired method differences
+python evaluation/summarize_cohen_d_extra.py  # summaries of the supplementary Cohen's d analyses
 ```
 
 - `run_pipeline.sh` chains steps 2 and 3. It waits for training and the baselines, runs DDPM
-  inference, checks that every setting is complete, and then calls `run_all_eval.sh`.
+  inference, checks that every setting is complete, and then calls `evaluation/run_all_eval.sh`.
 - GPU use is set with environment variables: `GPUS` and `JOBS_PER_GPU`, or `DEVICE` and `JOBS`
-  for `run_c2st_perm.sh`.
+  for `evaluation/run_c2st_perm.sh`.
 
 ReMasker is evaluated from its saved imputations. The evaluation expects them in the same layout
 as the other methods: `experiments/imputed/seed<S>/<dataset>/remasker/rate<R>/<MCAR|MAR|MNAR>/test_imputed_<i>.csv`.
@@ -141,19 +141,19 @@ files hold identical values; only the number format differs (for example `300.0`
 
 ## Repository layout
 
-| Files | Purpose |
+| Folder | Purpose |
 |---|---|
-| `split_data.py`, `drop_duplicate_visits.py`, `generate_mask.py` | partitions and masks |
-| `dataset.py`, `scaling.py`, `model.py`, `utils.py`, `train_ddpm.py`, `train_ddpm.sh`, `test_ddpm.py`, `test_ddpm.sh` | conditional DDPM |
-| `run_baselines.py` | mean, median, kNN, MissForest and MICE |
-| `eval_common.py`, `eval_*.py`, `run_all_eval.sh`, `run_c2st_perm.sh`, `run_pipeline.sh` | evaluation |
-| `summarize_cohen_d_extra.py` | summaries of the supplementary Cohen's d analyses |
+| `data_prep/` | participant-disjoint partitions (`split_data.py`, `drop_duplicate_visits.py`) and test masks (`generate_mask.py`) |
+| `ddpm/` | conditional DDPM: model, preprocessing, training (`train_ddpm.py`, `train_ddpm.sh`) and imputation (`test_ddpm.py`, `test_ddpm.sh`) |
+| `baselines/` | mean, median, kNN, MissForest and MICE (`run_baselines.py`) |
+| `evaluation/` | evaluation scripts (`eval_*.py`, `run_all_eval.sh`, `run_c2st_perm.sh`) and `summarize_cohen_d_extra.py` |
 | `datasets/` | feature lists and the expected data layout |
+| `run_pipeline.sh` | DDPM imputation followed by the full evaluation |
 
 ## License
 
-The code is released under the MIT License ([`LICENSE`](LICENSE)). Parts of `dataset.py`,
-`model.py` and `utils.py` are adapted from Harpoon and DiffPuter, both under the MIT License; see
+The code is released under the MIT License ([`LICENSE`](LICENSE)). Parts of `ddpm/dataset.py`,
+`ddpm/model.py` and `ddpm/utils.py` are adapted from Harpoon and DiffPuter, both under the MIT License; see
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ## Citation

@@ -5,8 +5,8 @@ copies belong to the same participant, so split_data.py places them in the same 
 (train). The analysed training set keeps the first copy (43,905 rows). The partition itself
 is unchanged. Run this after split_data.py and before generate_mask.py:
 
-    python drop_duplicate_visits.py                  # all four datasets
-    python drop_duplicate_visits.py --datanames naccmoca
+    python data_prep/drop_duplicate_visits.py                  # all four datasets
+    python data_prep/drop_duplicate_visits.py --datanames naccmoca
 
 A file is rewritten only when it contains a row identical in every column to an earlier one.
 """
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pandas as pd
 
-DATA_ROOT = Path(__file__).resolve().parent / "datasets"
+DATA_ROOT = Path(__file__).resolve().parent.parent / "datasets"
 DATASETS = ["adni", "naccmmse", "naccmoca", "oasis"]
 
 

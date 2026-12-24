@@ -15,15 +15,16 @@
 #   logs/test/<METHOD_NAME>_<data>_<MASK>_rate<R>_seed<S>.log
 #
 # Examples:
-#   bash test_ddpm.sh                                        # DDIM 100 -> method ddpm
-#   DATANAMES="adni oasis" RUN_TAG=v2 METHOD_NAME=ddpm_v2 bash test_ddpm.sh
-#   EXTRA_ARGS="--x0_clip_margin -1" bash test_ddpm.sh   # no x0 clipping
-#   SAMPLER=ddpm bash test_ddpm.sh                           # full DDPM (1000 steps) -> method ddpm_full
-#   SAMPLER=ddim SAMPLING_STEPS=50 DDIM_ETA=1 bash test_ddpm.sh  # -> ddpm_ddim50_eta1
+#   bash ddpm/test_ddpm.sh                                        # DDIM 100 -> method ddpm
+#   DATANAMES="adni oasis" RUN_TAG=v2 METHOD_NAME=ddpm_v2 bash ddpm/test_ddpm.sh
+#   EXTRA_ARGS="--x0_clip_margin -1" bash ddpm/test_ddpm.sh   # no x0 clipping
+#   SAMPLER=ddpm bash ddpm/test_ddpm.sh                           # full DDPM (1000 steps) -> method ddpm_full
+#   SAMPLER=ddim SAMPLING_STEPS=50 DDIM_ETA=1 bash ddpm/test_ddpm.sh  # -> ddpm_ddim50_eta1
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"   # repository root
+cd "$ROOT_DIR"
 
 GPUS="${GPUS:-0 1 2 3}"
 JOBS_PER_GPU="${JOBS_PER_GPU:-2}"
@@ -60,7 +61,7 @@ SAMPLING_SEED="${SAMPLING_SEED:-42}"
 INFER_BATCH_SIZE="${INFER_BATCH_SIZE:-32768}"
 EXTRA_ARGS="${EXTRA_ARGS:-}"        # extra test_ddpm.py arguments
 
-MASK_ROOT_BASE="${MASK_ROOT_BASE:-$SCRIPT_DIR/datasets}"
+MASK_ROOT_BASE="${MASK_ROOT_BASE:-$ROOT_DIR/datasets}"
 OUTPUT_ROOT="${OUTPUT_ROOT:-experiments/imputed}"
 
 # Limit CPU threads per process so parallel jobs do not fight over cores.
@@ -160,7 +161,7 @@ worker() {
     LOG="${LOG_DIR}/${NAME}.log"
     echo "[$(date '+%H:%M:%S')] GPU${gpu}/${slot} START ${NAME}"
     # shellcheck disable=SC2086
-    if python test_ddpm.py \
+    if python ddpm/test_ddpm.py \
         --dataname "$DATANAME" --gpu "$gpu" \
         --mask_type "$MASK" --ratio "$RATIO" \
         --scaler "$SCALER" --checkpoint "$CKPT" \

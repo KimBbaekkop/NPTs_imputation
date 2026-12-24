@@ -1,7 +1,7 @@
 """Grouped, stratified train/val/test split (8:1:1) for every dataset.
 
-    python split_data.py                       # all four datasets
-    python split_data.py --datanames oasis     # one dataset
+    python data_prep/split_data.py                       # all four datasets
+    python data_prep/split_data.py --datanames oasis     # one dataset
 
 Masks are made separately with generate_mask.py.
 
@@ -22,7 +22,7 @@ from sklearn.model_selection import StratifiedGroupKFold
 
 
 # Same data location as dataset.py / generate_mask.py.
-DATA_ROOT = Path(__file__).resolve().parent / "datasets"
+DATA_ROOT = Path(__file__).resolve().parent.parent / "datasets"
 
 # Per dataset: subject column candidates (first one present is used) and the
 # diagnosis column used for stratification.

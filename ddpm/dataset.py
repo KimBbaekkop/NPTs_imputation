@@ -6,7 +6,7 @@ import os
 import json
 
 # Single data location shared by every method (CSVs, Info, masks): <repository>/datasets.
-DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'datasets')
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'datasets')
 
 
 class Preprocessor:

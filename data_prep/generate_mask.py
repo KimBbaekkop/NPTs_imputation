@@ -14,7 +14,7 @@ from scipy import optimize
 
 torch.set_default_dtype(torch.float32)
 
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 SOURCE_DATA_ROOT = (PROJECT_DIR / "datasets").resolve()
 

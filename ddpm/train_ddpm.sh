@@ -11,7 +11,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"   # repository root
+cd "$ROOT_DIR"
 
 GPUS="${GPUS:-0 1 2 3}"
 JOBS_PER_GPU="${JOBS_PER_GPU:-2}"
@@ -175,7 +176,7 @@ worker() {
     LOG="${LOG_DIR}/${STEM}.log"
     set_hparams "$DATANAME"
     echo "[$(date '+%H:%M:%S')] GPU${gpu}/${slot} START ${STEM} (bs=${H_BATCH_SIZE}, blr=${H_BLR}, epochs=${H_EPOCHS})"
-    if python train_ddpm.py \
+    if python ddpm/train_ddpm.py \
         --dataname "$DATANAME" --gpu "$gpu" \
         --mask_type "$MASK" --ratio "$RATIO" \
         --epochs "$H_EPOCHS" --batch_size "$H_BATCH_SIZE" \

@@ -23,8 +23,8 @@ as one batched network on the GPU; the same B label flips are used for every
 draw of a mask.
 
 Several GPUs (each task writes a cache file; reruns resume):
-    python eval_c2st_perm.py --shard 0/6 --device cuda:0 &   ...
-    wait; python eval_c2st_perm.py --aggregate-only
+    python evaluation/eval_c2st_perm.py --shard 0/6 --device cuda:0 &   ...
+    wait; python evaluation/eval_c2st_perm.py --aggregate-only
 
 Outputs (evaluation_results/c2st_perm): c2st_perm_per_draw.csv,
 c2st_perm_per_mask.csv, c2st_perm_per_seed.csv, c2st_perm_summary.csv,

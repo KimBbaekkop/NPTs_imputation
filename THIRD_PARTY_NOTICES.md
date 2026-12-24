@@ -5,10 +5,10 @@ MIT License. Their notices are reproduced below as that license requires.
 
 | File | Origin |
 |---|---|
-| `dataset.py` | The `Preprocessor` class is adapted from Harpoon. `load_dataset`, `mean_std` and `get_eval` are adapted from DiffPuter, through Harpoon. |
-| `utils.py` | `calc_diffusion_hyperparams` is unchanged from Harpoon. |
-| `model.py` | The `SiLU` module is from DiffPuter. The Transformer denoiser (`TransformerDiffusion`) and its components are new. |
-| `generate_mask.py` | Rewritten. The MAR and logistic MNAR masking procedures follow the procedure used in DiffPuter (after Muzellec et al., 2020). |
+| `ddpm/dataset.py` | The `Preprocessor` class is adapted from Harpoon. `load_dataset`, `mean_std` and `get_eval` are adapted from DiffPuter, through Harpoon. |
+| `ddpm/utils.py` | `calc_diffusion_hyperparams` is unchanged from Harpoon. |
+| `ddpm/model.py` | The `SiLU` module is from DiffPuter. The Transformer denoiser (`TransformerDiffusion`) and its components are new. |
+| `data_prep/generate_mask.py` | Rewritten. The MAR and logistic MNAR masking procedures follow the procedure used in DiffPuter (after Muzellec et al., 2020). |
 
 ## Harpoon
 

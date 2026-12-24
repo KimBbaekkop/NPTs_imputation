@@ -118,7 +118,7 @@ def _silence_sklearn_delayed_warning() -> None:
 
 _silence_sklearn_delayed_warning()
 
-DEFAULT_ROOT = Path(__file__).resolve().parent   # repository root
+DEFAULT_ROOT = Path(__file__).resolve().parent.parent   # repository root
 DATASETS = ["adni", "naccmmse", "naccmoca", "oasis"]
 METHODS = ["knn", "missforest", "mice", "mean", "median"]
 MASK_TYPES = ["MCAR", "MAR", "MNAR"]

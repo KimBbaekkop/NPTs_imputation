@@ -4,8 +4,7 @@
 #   nohup bash run_pipeline.sh > pipeline.log 2>&1 &
 #   tail -f pipeline.log
 #
-# Put this file in the folder that has train_ddpm.sh and test_ddpm.sh.
-# EVAL_DIR is the folder of run_all_eval.sh (default: same folder).
+# Run from anywhere; it calls ddpm/test_ddpm.sh and evaluation/run_all_eval.sh.
 # The pipeline stops (and does NOT start the evaluation) if inference failed or
 # DDPM results are incomplete, so the evaluation never runs on partial results.
 set -uo pipefail
@@ -13,7 +12,6 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-EVAL_DIR="${EVAL_DIR:-$SCRIPT_DIR}"
 RESULTS_ROOT="${RESULTS_ROOT:-experiments/imputed}"   # same as OUTPUT_ROOT of test_ddpm.sh
 DATANAMES="${DATANAMES:-adni naccmmse naccmoca oasis}"
 SEEDS="${SEEDS:-42 43 44}"
@@ -34,7 +32,7 @@ done
 
 # 2. DDPM inference (DDIM 100 -> experiments/imputed/seed*/<data>/ddpm)
 echo "[$(ts)] start inference"
-if ! DATANAMES="$DATANAMES" SEEDS="$SEEDS" bash test_ddpm.sh; then
+if ! DATANAMES="$DATANAMES" SEEDS="$SEEDS" bash ddpm/test_ddpm.sh; then
   echo "[$(ts)] inference had failures -> evaluation NOT started (see logs/test/)"
   exit 1
 fi
@@ -54,14 +52,13 @@ if (( found < expected )); then
 fi
 
 # 4. evaluation
-cd "$EVAL_DIR"
 if [[ "$FRESH_C2ST" == "1" ]]; then
   OUT_DIR="${OUT:-evaluation_results}"
   echo "[$(ts)] removing old C2ST cache: $OUT_DIR/c2st/cache"
   rm -rf "$OUT_DIR/c2st/cache"
 fi
 echo "[$(ts)] start evaluation"
-bash run_all_eval.sh
+bash evaluation/run_all_eval.sh
 status=$?
 echo "[$(ts)] pipeline finished (evaluation exit code $status)"
 exit $status

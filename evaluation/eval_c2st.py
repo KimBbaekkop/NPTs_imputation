@@ -30,8 +30,8 @@ rows of their own epoch permutation, so all models take the same number of
 steps per epoch.
 
 Several GPUs (each task writes a cache file; reruns resume):
-    python eval_c2st.py --shard 0/4 --device cuda:0 &   ... (one per GPU)
-    wait; python eval_c2st.py --aggregate-only
+    python evaluation/eval_c2st.py --shard 0/4 --device cuda:0 &   ... (one per GPU)
+    wait; python evaluation/eval_c2st.py --aggregate-only
 
 Outputs: c2st_per_mask.csv, c2st_per_seed.csv, c2st_summary.csv,
 c2st_skipped.csv, c2st_config.json, cache/
