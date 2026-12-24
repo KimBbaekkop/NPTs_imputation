@@ -1,0 +1,43 @@
+# Participant-level data and everything derived from it must never be committed
+# (ADNI, NACC and OASIS-3 data use agreements). Only the feature lists are tracked.
+datasets/*
+!datasets/README.md
+!datasets/Info/
+datasets/Info/*
+!datasets/Info/*.json
+
+# Outputs of the pipeline (imputed values, checkpoints, evaluation results, figures)
+experiments/
+saved_models/
+evaluation_results/
+paper_assets/
+logs/
+*.log
+
+# Data and binary formats, as a second guard
+*.csv
+*.csv.gz
+*.tsv
+*.npy
+*.npz
+*.pt
+*.pth
+*.ckpt
+*.joblib
+*.pkl
+*.xlsx
+*.xls
+*.docx
+*.pptx
+*.pdf
+*.png
+*.zip
+
+# Python and editor files
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
+.vscode/
+.idea/
+.env

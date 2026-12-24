@@ -1,0 +1,17 @@
+# Versions of the environment that produced every reported result
+# (Python 3.12.13, Linux, NVIDIA GPUs with CUDA 12.1).
+#
+# Install PyTorch from the CUDA 12.1 index first, for example
+#   pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu121
+# then:
+#   pip install -r requirements.txt
+#
+# The exact versions matter. With scikit-learn 1.6.0, split_data.py selects a different
+# partition and MissForest returns different imputations.
+numpy==2.5.4
+pandas==3.0.6
+scipy==1.17.1
+scikit-learn==1.8.0
+torch==2.5.1
+tqdm==4.67.3
+joblib==1.5.3
