@@ -1,0 +1,316 @@
+diff --git a/model_mae.py b/model_mae.py
+index 4265185..c904ffa 100644
+--- a/model_mae.py
++++ b/model_mae.py
+@@ -9,6 +9,7 @@ import torch.nn as nn
+ import pandas as pd
+ from timm.models.vision_transformer import Block
+ from utils import MaskEmbed, get_1d_sincos_pos_embed, ActiveEmbed
++
+ eps = 1e-6
+ 
+ class MaskedAutoencoder(nn.Module):
+@@ -18,7 +19,8 @@ class MaskedAutoencoder(nn.Module):
+     
+     def __init__(self, rec_len=25, embed_dim=64, depth=4, num_heads=4,
+         decoder_embed_dim=64, decoder_depth=2, decoder_num_heads=4,
+-        mlp_ratio=4., norm_layer=nn.LayerNorm, norm_field_loss=False, encode_func='linear'):
++        mlp_ratio=4., norm_layer=nn.LayerNorm, norm_field_loss=False, encode_func='linear',
++        masking_mode='mcar', masking_strength=0.5):
+         super().__init__()
+ 
+         # --------------------------------------------------------------------------
+@@ -58,7 +60,12 @@ class MaskedAutoencoder(nn.Module):
+         
+         # --------------------------------------------------------------------------
+ 
++        if masking_mode not in ['mcar', 'mar', 'mnar']:
++            raise ValueError(f"Unsupported masking_mode: {masking_mode}")
++
+         self.norm_field_loss = norm_field_loss
++        self.masking_mode = masking_mode
++        self.masking_strength = masking_strength
+         self.initialize_weights()
+ 
+ 
+@@ -95,11 +102,15 @@ class MaskedAutoencoder(nn.Module):
+             nn.init.constant_(m.weight, 1.0)
+ 
+ 
+-    def random_masking(self, x, m, mask_ratio):
++    def random_masking(self, x, m, mask_ratio, data=None):
+         """
+-        Perform per-sample random masking by per-sample shuffling.
+-        Per-sample shuffling is done by argsort random noise.
++        Perform per-sample masking by shuffling feature tokens.
++        masking_mode controls the artificial training mask:
++        - mcar: uniform random masking.
++        - mar: mask probability is tilted by other observed feature values.
++        - mnar: mask probability is tilted by the feature's own value.
+         x: [N, L, D], sequence
++        data: [N, 1, L], normalized raw values before embedding
+         """
+         N, L, D = x.shape  # batch, length, dim
+         if self.training:
+@@ -108,7 +119,26 @@ class MaskedAutoencoder(nn.Module):
+             len_keep = int(torch.min(torch.sum(m, dim=1)))
+ 
+         noise = torch.rand(N, L, device=x.device)  # noise in [0, 1]
+-        noise[m < eps] = 1
++
++        if self.training and data is not None and self.masking_mode != 'mcar':
++            values = data.squeeze(dim=1).detach()
++            observed = (m >= eps).float()
++
++            if self.masking_mode == 'mar':
++                observed_count = observed.sum(dim=1, keepdim=True).clamp_min(1.)
++                observed_sum = (values * observed).sum(dim=1, keepdim=True)
++                other_count = (observed_count - observed).clamp_min(1.)
++                propensity = (observed_sum - values * observed) / other_count
++            elif self.masking_mode == 'mnar':
++                propensity = values
++            else:
++                raise ValueError(f"Unsupported masking_mode: {self.masking_mode}")
++
++            propensity = torch.nan_to_num(propensity, nan=0.0, posinf=1.0, neginf=0.0)
++            propensity = propensity.clamp(0., 1.)
++            noise = noise + self.masking_strength * propensity
++
++        noise[m < eps] = 1e6
+ 
+         # sort noise for each sample
+         ids_shuffle = torch.argsort(noise, dim=1)  # ascend: small is keep, large is remove
+@@ -116,6 +146,9 @@ class MaskedAutoencoder(nn.Module):
+ 
+         # keep the first subset
+         ids_keep = ids_shuffle[:, :len_keep]
++        # Exposed for mechanistic-interpretability hooks. This is detached and
++        # does not participate in training or change model outputs.
++        self._last_ids_keep = ids_keep.detach()
+ 
+         x_masked = torch.gather(x, dim=1, index=ids_keep.unsqueeze(-1).repeat(1, 1, D))
+         
+@@ -134,6 +167,8 @@ class MaskedAutoencoder(nn.Module):
+ 
+     def forward_encoder(self, x, m, mask_ratio=0.5):
+         
++        data = x
++
+         # embed patches
+         x = self.mask_embed(x)
+ 
+@@ -141,7 +176,7 @@ class MaskedAutoencoder(nn.Module):
+         x = x + self.pos_embed[:, 1:, :]    
+ 
+         # masking: length -> length * mask_ratio
+-        x, mask, nask, ids_restore = self.random_masking(x, m, mask_ratio)
++        x, mask, nask, ids_restore = self.random_masking(x, m, mask_ratio, data=data)
+ 
+         # append cls token
+         cls_token = self.cls_token + self.pos_embed[:, :1, :]
+diff --git a/remasker_impute.py b/remasker_impute.py
+index 78b98a4..57dec29 100644
+--- a/remasker_impute.py
++++ b/remasker_impute.py
+@@ -28,7 +28,7 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+ class ReMasker:
+ 
+     def __init__(self):
+-        args = get_args_parser().parse_args()
++        args = get_args_parser().parse_known_args()[0]
+ 
+         self.batch_size = args.batch_size
+         self.accum_iter = args.accum_iter
+@@ -40,6 +40,13 @@ class ReMasker:
+         self.warmup_epochs = args.warmup_epochs
+         self.model = None
+         self.norm_parameters = None
++        self.best_epoch = None
++        self.best_loss = None
++        self.best_training_loss = None
++        self.best_model_state_dict = None
++        self.final_model_state_dict = None
++        self.final_validation_loss = None
++        self.final_training_loss = None
+ 
+         self.embed_dim = args.embed_dim
+         self.depth = args.depth
+@@ -49,8 +56,10 @@ class ReMasker:
+         self.max_epochs = args.max_epochs
+         self.mask_ratio = args.mask_ratio
+         self.encode_func = args.encode_func
++        self.masking_mode = args.masking_mode
++        self.masking_strength = args.masking_strength
+ 
+-    def fit(self, X_raw: pd.DataFrame):
++    def fit(self, X_raw: pd.DataFrame, X_validation_raw: pd.DataFrame, validation_mask_raw):
+         X = X_raw.clone()
+ 
+         # Parameters
+@@ -69,6 +78,27 @@ class ReMasker:
+ 
+         self.norm_parameters = {"min": min_val, "max": max_val}
+ 
++        X_validation = X_validation_raw.clone().cpu()
++        if X_validation.ndim != 2 or X_validation.shape[1] != dim:
++            raise ValueError(
++                f"Validation shape {tuple(X_validation.shape)} is incompatible with training feature count {dim}."
++            )
++        for i in range(dim):
++            X_validation[:, i] = (X_validation[:, i] - min_val[i]) / (max_val[i] - min_val[i] + eps)
++        validation_mask = torch.as_tensor(validation_mask_raw, dtype=torch.bool)
++        if validation_mask.shape != X_validation.shape:
++            raise ValueError(
++                f"Validation mask shape {tuple(validation_mask.shape)} != validation data shape {tuple(X_validation.shape)}"
++            )
++        naturally_observed = ~torch.isnan(X_validation)
++        validation_eval_mask = validation_mask & naturally_observed
++        if not validation_eval_mask.any():
++            raise ValueError("Validation mask contains no evaluable cells with observed ground truth.")
++        X_validation_target = torch.nan_to_num(X_validation)
++        M_validation = (naturally_observed & ~validation_mask).float()
++        X_validation_input = X_validation_target.clone()
++        X_validation_input[validation_mask] = 0.0
++
+         # Set missing
+         M = 1 - (1 * (np.isnan(X)))
+         M = M.float().to(device)
+@@ -87,7 +117,9 @@ class ReMasker:
+             mlp_ratio=self.mlp_ratio,
+             norm_layer=partial(nn.LayerNorm, eps=eps),
+             norm_field_loss=self.norm_field_loss,
+-            encode_func=self.encode_func
++            encode_func=self.encode_func,
++            masking_mode=self.masking_mode,
++            masking_strength=self.masking_strength
+         )
+ 
+         # if self.improve and os.path.exists(self.path):
+@@ -118,7 +150,15 @@ class ReMasker:
+         #     self.lr *= 0.5
+ 
+         self.model.train()
+-
++        self.best_epoch = None
++        self.best_loss = float("inf")
++        self.best_model_state_dict = None
++        self.best_training_loss = None
++        self.final_model_state_dict = None
++        self.final_validation_loss = None
++        self.final_training_loss = None
++
++        print(f"Using device: {device}")
+         for epoch in range(self.max_epochs):
+ 
+             optimizer.zero_grad()
+@@ -154,14 +194,63 @@ class ReMasker:
+                 if (iter + 1) % self.accum_iter == 0:
+                     optimizer.zero_grad()
+ 
+-            total_loss = (total_loss / (iter + 1)) ** 0.5
+-            # if total_loss < best_loss:
+-            #     best_loss = total_loss
+-            #     torch.save(self.model.state_dict(), self.path)
+-            # if (epoch + 1) % 10 == 0 or epoch == 0:
+-            # print((epoch+1),',', total_loss)
++            training_loss = (total_loss / (iter + 1)) ** 0.5
++
++            # Evaluate only cells hidden by the supplied, fixed validation mask.
++            self.model.eval()
++            validation_squared_error = 0.0
++            validation_cell_count = 0
++            observed_counts = M_validation.sum(dim=1).to(torch.int64)
++            with torch.no_grad():
++                for observed_count in torch.unique(observed_counts, sorted=True):
++                    group_indices = torch.where(observed_counts == observed_count)[0]
++                    for start in range(0, len(group_indices), self.batch_size):
++                        batch_indices = group_indices[start:start + self.batch_size]
++                        validation_samples = X_validation_input[batch_indices].unsqueeze(dim=1).to(device)
++                        validation_masks = M_validation[batch_indices].to(device)
++                        _, validation_pred, _, _ = self.model(validation_samples, validation_masks)
++                        validation_pred = validation_pred.squeeze(dim=2).cpu()
++                        batch_target = X_validation_target[batch_indices]
++                        batch_eval_mask = validation_eval_mask[batch_indices]
++                        batch_error = validation_pred[batch_eval_mask] - batch_target[batch_eval_mask]
++                        validation_squared_error += float((batch_error ** 2).sum())
++                        validation_cell_count += int(batch_eval_mask.sum())
++            validation_loss = math.sqrt(validation_squared_error / validation_cell_count)
++            self.model.train()
++
++            is_best = validation_loss < self.best_loss
++            if is_best:
++                self.best_epoch = epoch + 1
++                self.best_loss = validation_loss
++                self.best_training_loss = training_loss
++                self.best_model_state_dict = {
++                    key: value.detach().cpu().clone()
++                    for key, value in self.model.state_dict().items()
++                }
++
++            if (epoch + 1) % 10 == 0 or epoch == 0 or is_best:
++                suffix = " *best" if is_best else ""
++                print(
++                    f"Epoch {epoch + 1}/{self.max_epochs} - "
++                    f"train_loss: {training_loss:.6f}, val_loss: {validation_loss:.6f}{suffix}"
++                )
++
++        self.final_model_state_dict = {
++            key: value.detach().cpu().clone()
++            for key, value in self.model.state_dict().items()
++        }
++        self.final_validation_loss = validation_loss
++        self.final_training_loss = training_loss
++
++        if self.best_model_state_dict is not None:
++            self.model.load_state_dict(self.best_model_state_dict)
++            self.model.to(device)
++            print(
++                f"Loaded best checkpoint from epoch {self.best_epoch} with "
++                f"validation loss {self.best_loss:.6f} "
++                f"(training loss {self.best_training_loss:.6f})"
++            )
+ 
+-        # torch.save(self.model.state_dict(), self.path)
+         return self
+ 
+     def transform(self, X_raw: torch.Tensor):
+@@ -213,7 +302,7 @@ class ReMasker:
+         # print('imputed', M * np.nan_to_num(X_raw.cpu()) + (1 - M) * imputed_data)
+         return M * np.nan_to_num(X_raw.cpu()) + (1 - M) * imputed_data
+ 
+-    def fit_transform(self, X: torch.Tensor) -> torch.Tensor:
++    def fit_transform(self, X: torch.Tensor, X_validation: torch.Tensor, validation_mask) -> torch.Tensor:
+         """Imputes the provided dataset using the GAIN strategy.
+         Args:
+             X: np.ndarray
+@@ -222,4 +311,5 @@ class ReMasker:
+             Xhat: The imputed dataset.
+         """
+         X = torch.tensor(X.values, dtype=torch.float32)
+-        return self.fit(X).transform(X).detach().cpu().numpy()
++        X_validation = torch.tensor(X_validation.values, dtype=torch.float32)
++        return self.fit(X, X_validation, validation_mask).transform(X).detach().cpu().numpy()
+diff --git a/utils.py b/utils.py
+index 49df3ec..4955b88 100644
+--- a/utils.py
++++ b/utils.py
+@@ -56,7 +56,7 @@ def get_1d_sincos_pos_embed(embed_dim, pos, cls_token=False):
+     """
+ 
+     assert embed_dim % 2 == 0
+-    omega = np.arange(embed_dim // 2, dtype=np.float)
++    omega = np.arange(embed_dim // 2, dtype=np.float64)
+     omega /= embed_dim / 2.
+     omega = 1. / 10000**omega  # (D/2,)
+ 
+@@ -187,6 +187,10 @@ def get_args_parser():
+     parser.add_argument('--num_heads', default=4, type=int, help='number of heads')
+     parser.add_argument('--mlp_ratio', default=4., type=float, help='mlp ratio')
+     parser.add_argument('--encode_func', default='linear', type=str, help='encoding function')
++    parser.add_argument('--masking_mode', default='mcar', choices=['mcar', 'mar', 'mnar'],
++                        help='training masking mechanism: mcar, mar, or mnar')
++    parser.add_argument('--masking_strength', default=0.5, type=float,
++                        help='strength of MAR/MNAR masking bias. 0 is close to MCAR.')
+ 
+     parser.add_argument('--norm_field_loss', default=False,
+                         help='Use (per-patch) normalized field as targets for computing loss')

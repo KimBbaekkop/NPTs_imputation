@@ -88,8 +88,17 @@ python evaluation/summarize_cohen_d_extra.py  # summaries of the supplementary C
 - GPU use is set with environment variables: `GPUS` and `JOBS_PER_GPU`, or `DEVICE` and `JOBS`
   for `evaluation/run_c2st_perm.sh`.
 
-ReMasker is evaluated from its saved imputations. The evaluation expects them in the same layout
-as the other methods: `experiments/imputed/seed<S>/<dataset>/remasker/rate<R>/<MCAR|MAR|MNAR>/test_imputed_<i>.csv`.
+ReMasker has its own setup step because its original code is not redistributed here; see
+[`remasker/README.md`](remasker/README.md):
+
+```bash
+pip install timm
+bash remasker/setup_remasker.sh               # clones the original ReMasker code and applies the study's patches
+python remasker/run_remasker.py               # 108 ReMasker models and their test-mask imputations
+```
+
+It writes the imputations in the layout the evaluation reads:
+`experiments/imputed/seed<S>/<dataset>/remasker/rate<R>/<MCAR|MAR|MNAR>/test_imputed_<i>.csv`.
 
 ## Where each result comes from
 
@@ -146,6 +155,7 @@ files hold identical values; only the number format differs (for example `300.0`
 | `data_prep/` | participant-disjoint partitions (`split_data.py`, `drop_duplicate_visits.py`) and test masks (`generate_mask.py`) |
 | `ddpm/` | conditional DDPM: model, preprocessing, training (`train_ddpm.py`, `train_ddpm.sh`) and imputation (`test_ddpm.py`, `test_ddpm.sh`) |
 | `baselines/` | mean, median, kNN, MissForest and MICE (`run_baselines.py`) |
+| `remasker/` | patches to the original ReMasker code, training (`train_custom.py`) and imputation (`infer_masked_test.py`, `run_remasker.py`) |
 | `evaluation/` | evaluation scripts (`eval_*.py`, `run_all_eval.sh`, `run_c2st_perm.sh`) and `summarize_cohen_d_extra.py` |
 | `datasets/` | feature lists and the expected data layout |
 | `run_pipeline.sh` | DDPM imputation followed by the full evaluation |
@@ -155,6 +165,8 @@ files hold identical values; only the number format differs (for example `300.0`
 The code is released under the MIT License ([`LICENSE`](LICENSE)). Parts of `ddpm/dataset.py`,
 `ddpm/model.py` and `ddpm/utils.py` are adapted from Harpoon and DiffPuter, both under the MIT License; see
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+The original ReMasker code has no license file and is not included; `remasker/setup_remasker.sh`
+downloads it from its authors' repository.
 
 ## Citation
 

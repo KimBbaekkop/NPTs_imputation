@@ -1,0 +1,31 @@
+diff --git a/model_mae.py b/model_mae.py
+index c904ffa..24b280c 100644
+--- a/model_mae.py
++++ b/model_mae.py
+@@ -1,7 +1,6 @@
+ # current implementation: only support numerical values
+ 
+ from functools import partial
+-from tkinter import E
+ 
+ import torch
+ import numpy as np
+diff --git a/remasker_impute.py b/remasker_impute.py
+index 57dec29..e7365f0 100644
+--- a/remasker_impute.py
++++ b/remasker_impute.py
+@@ -13,14 +13,9 @@ from utils import NativeScaler, MAEDataset, adjust_learning_rate, get_dataset
+ import model_mae
+ from torch.utils.data import DataLoader, RandomSampler
+ import sys
+-import timm.optim.optim_factory as optim_factory
+ from utils import get_args_parser
+ 
+ # hyperimpute absolute
+-from hyperimpute.plugins.imputers import ImputerPlugin
+-from sklearn.datasets import load_iris
+-from hyperimpute.utils.benchmarks import compare_models
+-from hyperimpute.plugins.imputers import Imputers
+ 
+ eps = 1e-8
+ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

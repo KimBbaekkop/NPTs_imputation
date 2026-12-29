@@ -9,6 +9,7 @@ MIT License. Their notices are reproduced below as that license requires.
 | `ddpm/utils.py` | `calc_diffusion_hyperparams` is unchanged from Harpoon. |
 | `ddpm/model.py` | The `SiLU` module is from DiffPuter. The Transformer denoiser (`TransformerDiffusion`) and its components are new. |
 | `data_prep/generate_mask.py` | Rewritten. The MAR and logistic MNAR masking procedures follow the procedure used in DiffPuter (after Muzellec et al., 2020). |
+| `remasker/remasker.patch`, `remasker/remasker_imports.patch` | Changes to ReMasker (<https://github.com/tydusky/remasker>, commit `69b4108`). That repository has no license file, so its code is not included; `remasker/setup_remasker.sh` downloads it. `train_custom.py` and `infer_masked_test.py` are new. |
 
 ## Harpoon
 

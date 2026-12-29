@@ -6,6 +6,9 @@ datasets/*
 datasets/Info/*
 !datasets/Info/*.json
 
+# Original ReMasker code, cloned by remasker/setup_remasker.sh (no license; not redistributed)
+remasker/upstream/
+
 # Outputs of the pipeline (imputed values, checkpoints, evaluation results, figures)
 experiments/
 saved_models/
