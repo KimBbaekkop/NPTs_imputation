@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.csv
+*.csv.gz
+*.xlsx
+*.zip
+*.pdf
+data_private/
+evaluation_results/
+split_and_mask_summaries/
+outputs/
